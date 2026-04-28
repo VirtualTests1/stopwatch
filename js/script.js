@@ -167,15 +167,45 @@ class StopwatchManager {
         this.stopwatchCount = 2;
         this.canvas = null;
         this.ctx = null;
+        this.devicePixelRatio = window.devicePixelRatio || 1;
+        this.lapDisplayThreshold = 5;
     }
 
     init() {
         this.canvas = document.getElementById('lap-chart');
-        this.ctx = this.canvas ? this.canvas.getContext('2d') : null;
+        this.setupCanvas();
         
         this.setupEventListeners();
         this.createStopwatches();
         this.updateChartSelector();
+        
+        window.addEventListener('resize', () => {
+            this.setupCanvas();
+            const activeStopwatchId = document.getElementById('chart-stopwatch-select')?.value;
+            if (activeStopwatchId) {
+                this.updateChart(activeStopwatchId);
+            }
+        });
+    }
+
+    setupCanvas() {
+        if (!this.canvas) return;
+        
+        const wrapper = this.canvas.parentElement;
+        if (!wrapper) return;
+        
+        const containerWidth = wrapper.clientWidth || 600;
+        const displayWidth = Math.min(containerWidth - 40, 800);
+        const displayHeight = displayWidth * 0.5;
+        
+        this.canvas.style.width = displayWidth + 'px';
+        this.canvas.style.height = displayHeight + 'px';
+        
+        this.canvas.width = displayWidth * this.devicePixelRatio;
+        this.canvas.height = displayHeight * this.devicePixelRatio;
+        
+        this.ctx = this.canvas.getContext('2d');
+        this.ctx.scale(this.devicePixelRatio, this.devicePixelRatio);
     }
 
     setupEventListeners() {
@@ -259,7 +289,17 @@ class StopwatchManager {
                 </div>
 
                 <div class="laps" id="laps-div-${id}" style="visibility: hidden;">
-                    <ul id="laps-${id}"></ul>
+                    <div class="laps-header d-flex justify-content-between align-items-center mb-2">
+                        <span class="laps-count" id="laps-count-${id}">Laps: 0</span>
+                        <button class="btn btn-sm btn-outline-secondary toggle-laps-btn" id="toggle-laps-${id}" style="display: none;">
+                            <span class="toggle-text">Show All</span>
+                            <span class="toggle-icon">▼</span>
+                        </button>
+                    </div>
+                    <ul id="laps-${id}" class="laps-list"></ul>
+                    <div class="hidden-laps-container" id="hidden-laps-${id}" style="display: none;">
+                        <ul id="hidden-laps-list-${id}" class="laps-list"></ul>
+                    </div>
                 </div>
             </div>
         `;
@@ -273,6 +313,7 @@ class StopwatchManager {
             const stopBtn = document.getElementById(`button-stop-${id}`);
             const lapBtn = document.getElementById(`button-lap-${id}`);
             const resetBtn = document.getElementById(`button-reset-${id}`);
+            const toggleBtn = document.getElementById(`toggle-laps-${id}`);
 
             if (startBtn && stopBtn && lapBtn && resetBtn) {
                 startBtn.addEventListener('click', () => {
@@ -289,6 +330,12 @@ class StopwatchManager {
 
                 resetBtn.addEventListener('click', () => {
                     this.handleReset(id);
+                });
+            }
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', () => {
+                    this.toggleLapsDisplay(id);
                 });
             }
         });
@@ -323,17 +370,61 @@ class StopwatchManager {
         if (lap) {
             const lapDiv = document.getElementById(`laps-div-${id}`);
             const lapList = document.getElementById(`laps-${id}`);
+            const hiddenLapsList = document.getElementById(`hidden-laps-list-${id}`);
+            const lapsCount = document.getElementById(`laps-count-${id}`);
+            const toggleBtn = document.getElementById(`toggle-laps-${id}`);
             
             if (lapDiv && lapList) {
                 lapDiv.style.visibility = 'visible';
+                
+                if (lapsCount) {
+                    lapsCount.textContent = `Laps: ${lap.index}`;
+                }
+                
                 const lapItem = document.createElement("li");
                 lapItem.textContent = `Lap ${lap.index}: ${lap.display}`;
                 lapItem.classList.add('lap-item');
+                
+                const currentDisplayedCount = lapList.children.length;
+                
+                if (currentDisplayedCount >= this.lapDisplayThreshold && hiddenLapsList) {
+                    const oldestDisplayedItem = lapList.lastElementChild;
+                    if (oldestDisplayedItem) {
+                        hiddenLapsList.insertBefore(oldestDisplayedItem.cloneNode(true), hiddenLapsList.firstChild);
+                        lapList.removeChild(oldestDisplayedItem);
+                    }
+                }
+                
                 lapList.insertBefore(lapItem, lapList.firstChild);
+                
+                if (toggleBtn && lap.index > this.lapDisplayThreshold) {
+                    toggleBtn.style.display = 'inline-flex';
+                }
             }
 
             this.updateChartIfActive(id);
             this.showChartContainer();
+        }
+    }
+
+    toggleLapsDisplay(id) {
+        const hiddenContainer = document.getElementById(`hidden-laps-${id}`);
+        const toggleBtn = document.getElementById(`toggle-laps-${id}`);
+        const toggleText = toggleBtn?.querySelector('.toggle-text');
+        const toggleIcon = toggleBtn?.querySelector('.toggle-icon');
+        
+        if (!hiddenContainer || !toggleBtn) return;
+        
+        const isExpanded = hiddenContainer.style.display !== 'none';
+        
+        if (isExpanded) {
+            hiddenContainer.style.display = 'none';
+            if (toggleText) toggleText.textContent = 'Show All';
+            if (toggleIcon) toggleIcon.textContent = '▼';
+        } else {
+            hiddenContainer.style.display = 'block';
+            if (toggleText) toggleText.textContent = 'Show Less';
+            if (toggleIcon) toggleIcon.textContent = '▲';
         }
     }
 
@@ -356,6 +447,30 @@ class StopwatchManager {
         const lapList = document.getElementById(`laps-${id}`);
         if (lapList) {
             lapList.innerHTML = '';
+        }
+
+        const hiddenLapsList = document.getElementById(`hidden-laps-list-${id}`);
+        if (hiddenLapsList) {
+            hiddenLapsList.innerHTML = '';
+        }
+
+        const hiddenContainer = document.getElementById(`hidden-laps-${id}`);
+        if (hiddenContainer) {
+            hiddenContainer.style.display = 'none';
+        }
+
+        const lapsCount = document.getElementById(`laps-count-${id}`);
+        if (lapsCount) {
+            lapsCount.textContent = 'Laps: 0';
+        }
+
+        const toggleBtn = document.getElementById(`toggle-laps-${id}`);
+        if (toggleBtn) {
+            toggleBtn.style.display = 'none';
+            const toggleText = toggleBtn.querySelector('.toggle-text');
+            const toggleIcon = toggleBtn.querySelector('.toggle-icon');
+            if (toggleText) toggleText.textContent = 'Show All';
+            if (toggleIcon) toggleIcon.textContent = '▼';
         }
 
         this.updateButtonStates(id, false);
@@ -468,19 +583,26 @@ class StopwatchManager {
 
         const laps = stopwatch.getLapTimes();
         
-        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        const displayWidth = parseInt(this.canvas.style.width) || 600;
+        const displayHeight = parseInt(this.canvas.style.height) || 300;
+        
+        this.ctx.clearRect(0, 0, displayWidth, displayHeight);
+        
+        this.ctx.imageSmoothingEnabled = true;
+        this.ctx.imageSmoothingQuality = 'high';
         
         if (laps.length === 0) {
             this.ctx.fillStyle = '#6c757d';
-            this.ctx.font = '14px Arial';
+            this.ctx.font = '16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
             this.ctx.textAlign = 'center';
-            this.ctx.fillText('No lap data yet', this.canvas.width / 2, this.canvas.height / 2);
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText('No lap data yet', displayWidth / 2, displayHeight / 2);
             return;
         }
 
-        const padding = 40;
-        const chartWidth = this.canvas.width - padding * 2;
-        const chartHeight = this.canvas.height - padding * 2;
+        const padding = { top: 30, right: 20, bottom: 40, left: 60 };
+        const chartWidth = displayWidth - padding.left - padding.right;
+        const chartHeight = displayHeight - padding.top - padding.bottom;
         
         const maxTime = Math.max(...laps.map(lap => lap.time));
         const minTime = Math.min(...laps.map(lap => lap.time));
@@ -489,51 +611,67 @@ class StopwatchManager {
         this.ctx.strokeStyle = '#e9ecef';
         this.ctx.lineWidth = 1;
         for (let i = 0; i <= 4; i++) {
-            const y = padding + (chartHeight * i / 4);
+            const y = padding.top + (chartHeight * i / 4);
             this.ctx.beginPath();
-            this.ctx.moveTo(padding, y);
-            this.ctx.lineTo(padding + chartWidth, y);
+            this.ctx.moveTo(padding.left, y);
+            this.ctx.lineTo(displayWidth - padding.right, y);
             this.ctx.stroke();
             
             const timeValue = maxTime - (timeRange * i / 4);
             this.ctx.fillStyle = '#495057';
-            this.ctx.font = '10px Arial';
+            this.ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
             this.ctx.textAlign = 'right';
-            this.ctx.fillText(this.formatShortTime(timeValue), padding - 5, y + 3);
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(this.formatShortTime(timeValue), padding.left - 10, y);
         }
         
         if (laps.length > 0) {
             this.ctx.beginPath();
             this.ctx.moveTo(
-                padding,
-                padding + chartHeight - ((laps[0].time - minTime) / timeRange) * chartHeight
+                padding.left,
+                padding.top + chartHeight - ((laps[0].time - minTime) / timeRange) * chartHeight
             );
 
             for (let i = 1; i < laps.length; i++) {
-                const x = padding + (chartWidth * i / Math.max(laps.length - 1, 1));
-                const y = padding + chartHeight - ((laps[i].time - minTime) / timeRange) * chartHeight;
+                const x = padding.left + (chartWidth * i / Math.max(laps.length - 1, 1));
+                const y = padding.top + chartHeight - ((laps[i].time - minTime) / timeRange) * chartHeight;
                 this.ctx.lineTo(x, y);
             }
 
             this.ctx.strokeStyle = '#25cff2';
-            this.ctx.lineWidth = 2;
+            this.ctx.lineWidth = 2.5;
+            this.ctx.lineCap = 'round';
+            this.ctx.lineJoin = 'round';
             this.ctx.stroke();
 
             laps.forEach((lap, i) => {
-                const x = padding + (chartWidth * i / Math.max(laps.length - 1, 1));
-                const y = padding + chartHeight - ((lap.time - minTime) / timeRange) * chartHeight;
+                const x = padding.left + (chartWidth * i / Math.max(laps.length - 1, 1));
+                const y = padding.top + chartHeight - ((lap.time - minTime) / timeRange) * chartHeight;
                 
                 this.ctx.beginPath();
-                this.ctx.arc(x, y, 4, 0, Math.PI * 2);
+                this.ctx.arc(x, y, 5, 0, Math.PI * 2);
                 this.ctx.fillStyle = '#25cff2';
                 this.ctx.fill();
                 
+                this.ctx.beginPath();
+                this.ctx.arc(x, y, 2, 0, Math.PI * 2);
+                this.ctx.fillStyle = '#fff';
+                this.ctx.fill();
+                
                 this.ctx.fillStyle = '#495057';
-                this.ctx.font = '10px Arial';
+                this.ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
                 this.ctx.textAlign = 'center';
-                this.ctx.fillText(`L${lap.index}`, x, this.canvas.height - 10);
+                this.ctx.textBaseline = 'top';
+                this.ctx.fillText(`L${lap.index}`, x, displayHeight - padding.bottom + 8);
             });
         }
+        
+        this.ctx.strokeStyle = '#dee2e6';
+        this.ctx.lineWidth = 1;
+        this.ctx.beginPath();
+        this.ctx.moveTo(padding.left, padding.top);
+        this.ctx.lineTo(padding.left, displayHeight - padding.bottom);
+        this.ctx.stroke();
     }
 
     formatShortTime(ms) {
