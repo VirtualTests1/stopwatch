@@ -1,20 +1,118 @@
+:root {
+    --primary-color: #25cff2;
+    --bg-dark: #000;
+    --bg-light: #fff;
+    --text-dark: #000;
+    --text-light: #fff;
+    --transition-speed: 0.3s;
+}
+
 body {
-    background-color: #000;
+    background-color: var(--bg-dark);
+    min-height: 100vh;
 }
 
 .container {
-    max-width: 80%;
-    margin: 4em auto;
-    background-color: #fff;
+    max-width: 90%;
+    margin: 2em auto;
+    background-color: var(--bg-light);
     padding: 2em;
     border-radius: 1rem;
+    box-shadow: 0 0 30px rgba(37, 207, 242, 0.1);
+}
+
+:fullscreen .container {
+    max-width: 100%;
+    height: 100vh;
+    margin: 0;
+    border-radius: 0;
+    overflow-y: auto;
 }
 
 h1 {
-    color: #000;
+    color: var(--text-dark);
     font-weight: 700;
-    font-size: 2em;
+    font-size: 2.5em;
     text-align: center;
+    margin: 0;
+}
+
+h3 {
+    color: var(--text-dark);
+    font-weight: 600;
+    font-size: 1.3em;
+    text-align: center;
+    margin-bottom: 1em;
+}
+
+.header-controls {
+    flex-wrap: wrap;
+    gap: 1em;
+}
+
+.controls {
+    flex-wrap: wrap;
+}
+
+.precision-selector,
+.stopwatch-count {
+    display: flex;
+    align-items: center;
+}
+
+.precision-selector label,
+.stopwatch-count label {
+    font-weight: 500;
+    color: var(--text-dark);
+}
+
+#precision-select,
+#stopwatch-count,
+#chart-stopwatch-select {
+    min-width: 120px;
+    border-radius: 0.5rem;
+    border: 2px solid #e0e0e0;
+    transition: all var(--transition-speed);
+}
+
+#precision-select:focus,
+#stopwatch-count:focus,
+#chart-stopwatch-select:focus {
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 0.2rem rgba(37, 207, 242, 0.25);
+}
+
+#button-fullscreen {
+    border-radius: 0.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+    transition: all var(--transition-speed);
+}
+
+#button-fullscreen:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(13, 110, 253, 0.3);
+}
+
+.stopwatches-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 2em;
+    margin-top: 2em;
+}
+
+.stopwatch-card {
+    background-color: #f8f9fa;
+    border-radius: 1rem;
+    padding: 2em;
+    box-shadow: 0 2px 15px rgba(0, 0, 0, 0.05);
+    transition: all var(--transition-speed);
+}
+
+.stopwatch-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.1);
 }
 
 .stopwatch {
@@ -25,51 +123,360 @@ h1 {
 }
 
 .watch {
-    background-color: black;
-    color: #25cff2;
+    background-color: var(--bg-dark);
+    color: var(--primary-color);
     border-radius: 1rem;
     width: 100%;
-    height: 60%;
+    height: auto;
+    min-height: 120px;
     margin-top: auto;
     margin-bottom: auto;
     text-align: center;
-    
+    padding: 1.5em;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5);
+    position: relative;
+    overflow: hidden;
+}
+
+.watch::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.03) 0%,
+        transparent 50%,
+        transparent 50%,
+        rgba(0, 0, 0, 0.1) 100%
+    );
+    pointer-events: none;
 }
 
 .watch p {
-    font-size: 2em;
-    font-weight: 500;
+    margin: 0;
+    position: relative;
+    z-index: 1;
+}
+
+.time-display {
+    font-size: 2.2em;
+    font-weight: 600;
     padding: 0;
+    font-family: 'Courier New', monospace;
+    letter-spacing: 0.05em;
+    text-shadow: 0 0 10px rgba(37, 207, 242, 0.5);
 }
 
-#legend {
+.legend {
     font-size: 0.7em;
-    padding-bottom: 1em;
+    padding-bottom: 0;
+    margin-top: 0.5em;
+    color: rgba(37, 207, 242, 0.7);
+    font-weight: 400;
 }
 
-#buttons {
+.buttons {
     gap: 1em;
     display: flex;
     justify-content: center;
     align-items: center;
+    margin-top: 1.5em;
+    flex-wrap: wrap;
+}
+
+.buttons .btn {
+    border-radius: 0.5rem;
+    min-width: 80px;
+    font-weight: 500;
+    transition: all var(--transition-speed);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.buttons .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.buttons .btn:active {
+    transform: translateY(0);
+}
+
+.btn-success {
+    background-color: #28a745;
+    border-color: #28a745;
+}
+
+.btn-success:hover {
+    background-color: #218838;
+    border-color: #1e7e34;
+}
+
+.btn-warning {
+    background-color: #ffc107;
+    border-color: #ffc107;
+    color: #212529;
+}
+
+.btn-warning:hover {
+    background-color: #e0a800;
+    border-color: #d39e00;
+    color: #212529;
+}
+
+.btn-info {
+    background-color: var(--primary-color);
+    border-color: var(--primary-color);
+    color: var(--text-dark);
+}
+
+.btn-info:hover {
+    background-color: #1bb7d8;
+    border-color: #1bb7d8;
+    color: var(--text-dark);
+}
+
+.btn-danger {
+    background-color: #dc3545;
+    border-color: #dc3545;
+}
+
+.btn-danger:hover {
+    background-color: #c82333;
+    border-color: #bd2130;
 }
 
 .laps {
-    margin-top: 1em;
+    margin-top: 1.5em;
     visibility: hidden;
     text-align: center;
 }
 
 #laps {
     list-style-type: none;
-    border: solid 1px #25cff2;
+    border: solid 2px var(--primary-color);
     border-radius: 1rem;
     padding-left: 0;
+    max-height: 200px;
+    overflow-y: auto;
+    background-color: var(--bg-light);
+}
+
+#laps::-webkit-scrollbar {
+    width: 8px;
+}
+
+#laps::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 4px;
+}
+
+#laps::-webkit-scrollbar-thumb {
+    background: var(--primary-color);
+    border-radius: 4px;
+}
+
+#laps::-webkit-scrollbar-thumb:hover {
+    background: #1bb7d8;
+}
+
+.lap-item {
+    padding: 0.75em 1em;
+    border-bottom: 1px solid rgba(37, 207, 242, 0.2);
+    font-family: 'Courier New', monospace;
+    font-size: 0.95em;
+    transition: background-color var(--transition-speed);
+}
+
+.lap-item:last-child {
+    border-bottom: none;
+    border-radius: 0 0 0.8rem 0.8rem;
+}
+
+.lap-item:first-child {
+    border-radius: 0.8rem 0.8rem 0 0;
+}
+
+.lap-item:hover {
+    background-color: rgba(37, 207, 242, 0.05);
+}
+
+.time-change {
+    animation: pulse 0.1s ease-in-out;
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% {
+        transform: scale(1.05);
+        opacity: 0.9;
+    }
+    100% {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fade-in {
+    animation: fadeIn 0.3s ease-out;
+}
+
+.chart-container {
+    background-color: #f8f9fa;
+    border-radius: 1rem;
+    padding: 2em;
+    box-shadow: 0 2px 15px rgba(0, 0, 0, 0.05);
+}
+
+.chart-container h3 {
+    margin-bottom: 1em;
+}
+
+#lap-chart {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid #e0e0e0;
+    border-radius: 0.5rem;
+    background-color: var(--bg-light);
+}
+
+.chart-controls {
+    margin-top: 1em;
+}
+
+.chart-controls label {
+    font-weight: 500;
+    color: var(--text-dark);
 }
 
 @media (min-width: 980px) {
+    .container {
+        width: 900px;
+        max-width: 90%;
+    }
 
-.container {
-    width: 550px;
+    .stopwatches-container {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .time-display {
+        font-size: 2.8em;
+    }
 }
+
+@media (min-width: 1400px) {
+    .stopwatches-container {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+@media (max-width: 768px) {
+    .container {
+        max-width: 95%;
+        padding: 1em;
+        margin: 1em auto;
+    }
+
+    h1 {
+        font-size: 2em;
+    }
+
+    .header-controls {
+        flex-direction: column;
+        align-items: center;
+        gap: 1em;
+    }
+
+    .controls {
+        justify-content: center;
+    }
+
+    .stopwatches-container {
+        grid-template-columns: 1fr;
+        gap: 1.5em;
+    }
+
+    .stopwatch-card {
+        padding: 1.5em;
+    }
+
+    .time-display {
+        font-size: 2em;
+    }
+
+    .buttons {
+        gap: 0.75em;
+    }
+
+    .buttons .btn {
+        min-width: 70px;
+        font-size: 0.9em;
+        padding: 0.5em 0.75em;
+    }
+
+    .watch {
+        min-height: 100px;
+        padding: 1em;
+    }
+}
+
+@media (max-width: 480px) {
+    .controls {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .precision-selector,
+    .stopwatch-count {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    #precision-select,
+    #stopwatch-count {
+        min-width: auto;
+        flex: 1;
+        margin-left: 0.5em;
+    }
+
+    #button-fullscreen {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .buttons {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.5em;
+    }
+
+    .buttons .btn {
+        width: 100%;
+        min-width: auto;
+    }
+
+    .time-display {
+        font-size: 1.6em;
+    }
 }
