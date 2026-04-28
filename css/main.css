@@ -459,9 +459,10 @@ h3 {
     background-color: var(--bg-card);
     border-radius: 1rem;
     padding: 1.5em;
+    padding-bottom: 2em;
     box-shadow: var(--shadow-sm);
     width: 100%;
-    overflow: hidden;
+    overflow: visible;
 }
 
 .chart-container h3 {
@@ -473,7 +474,8 @@ h3 {
     display: flex;
     justify-content: center;
     align-items: center;
-    overflow: hidden;
+    overflow: visible;
+    padding-bottom: 1.5em;
 }
 
 #lap-chart {

@@ -160,15 +160,159 @@ class Stopwatch {
     }
 }
 
+class LapDisplayManager {
+    constructor(stopwatchId, threshold = 5) {
+        this.stopwatchId = stopwatchId;
+        this.threshold = threshold;
+        this.isExpanded = false;
+        this.lapCache = new Map();
+        this.pendingUpdates = [];
+        this.isRendering = false;
+    }
+
+    createLapElement(lap) {
+        if (this.lapCache.has(lap.index)) {
+            return this.lapCache.get(lap.index).cloneNode(true);
+        }
+        
+        const li = document.createElement("li");
+        li.textContent = `Lap ${lap.index}: ${lap.display}`;
+        li.classList.add('lap-item');
+        li.dataset.lapIndex = lap.index;
+        
+        this.lapCache.set(lap.index, li);
+        return li;
+    }
+
+    updateCountDisplay(count) {
+        const lapsCount = document.getElementById(`laps-count-${this.stopwatchId}`);
+        if (lapsCount) {
+            lapsCount.textContent = `Laps: ${count}`;
+        }
+    }
+
+    updateToggleButton(shouldShow, isExpanded = false) {
+        const toggleBtn = document.getElementById(`toggle-laps-${this.stopwatchId}`);
+        if (!toggleBtn) return;
+
+        if (shouldShow) {
+            toggleBtn.style.display = 'inline-flex';
+            const toggleText = toggleBtn.querySelector('.toggle-text');
+            const toggleIcon = toggleBtn.querySelector('.toggle-icon');
+            
+            if (isExpanded) {
+                if (toggleText) toggleText.textContent = 'Show Less';
+                if (toggleIcon) toggleIcon.textContent = '▲';
+            } else {
+                if (toggleText) toggleText.textContent = 'Show All';
+                if (toggleIcon) toggleIcon.textContent = '▼';
+            }
+        } else {
+            toggleBtn.style.display = 'none';
+        }
+    }
+
+    addLap(lap, allLaps) {
+        const lapDiv = document.getElementById(`laps-div-${this.stopwatchId}`);
+        const lapList = document.getElementById(`laps-${this.stopwatchId}`);
+        
+        if (!lapDiv || !lapList) return;
+
+        lapDiv.style.visibility = 'visible';
+        this.updateCountDisplay(lap.index);
+
+        if (this.isExpanded) {
+            this.addLapExpanded(lap, lapList);
+        } else {
+            this.addLapCollapsed(lap, lapList, allLaps);
+        }
+
+        this.updateToggleButton(lap.index > this.threshold, this.isExpanded);
+    }
+
+    addLapExpanded(lap, lapList) {
+        const lapElement = this.createLapElement(lap);
+        lapList.insertBefore(lapElement, lapList.firstChild);
+    }
+
+    addLapCollapsed(lap, lapList, allLaps) {
+        const lapElement = this.createLapElement(lap);
+        const currentDisplayedCount = lapList.children.length;
+
+        if (currentDisplayedCount >= this.threshold) {
+            lapList.removeChild(lapList.lastElementChild);
+        }
+
+        lapList.insertBefore(lapElement, lapList.firstChild);
+    }
+
+    toggleDisplay(allLaps) {
+        this.isExpanded = !this.isExpanded;
+        const lapList = document.getElementById(`laps-${this.stopwatchId}`);
+        const hiddenContainer = document.getElementById(`hidden-laps-${this.stopwatchId}`);
+        
+        if (!lapList || !hiddenContainer) return;
+
+        if (this.isExpanded) {
+            this.renderAllLaps(lapList, allLaps);
+            hiddenContainer.style.display = 'none';
+        } else {
+            this.renderCollapsedLaps(lapList, allLaps);
+        }
+
+        this.updateToggleButton(allLaps.length > this.threshold, this.isExpanded);
+    }
+
+    renderAllLaps(lapList, allLaps) {
+        const fragment = document.createDocumentFragment();
+        
+        for (let i = allLaps.length - 1; i >= 0; i--) {
+            const lapElement = this.createLapElement(allLaps[i]);
+            fragment.appendChild(lapElement);
+        }
+
+        lapList.innerHTML = '';
+        lapList.appendChild(fragment);
+    }
+
+    renderCollapsedLaps(lapList, allLaps) {
+        const fragment = document.createDocumentFragment();
+        const startIdx = Math.max(0, allLaps.length - this.threshold);
+
+        for (let i = allLaps.length - 1; i >= startIdx; i--) {
+            const lapElement = this.createLapElement(allLaps[i]);
+            fragment.appendChild(lapElement);
+        }
+
+        lapList.innerHTML = '';
+        lapList.appendChild(fragment);
+    }
+
+    reset() {
+        const lapList = document.getElementById(`laps-${this.stopwatchId}`);
+        const hiddenContainer = document.getElementById(`hidden-laps-${this.stopwatchId}`);
+        
+        if (lapList) lapList.innerHTML = '';
+        if (hiddenContainer) hiddenContainer.style.display = 'none';
+        
+        this.isExpanded = false;
+        this.lapCache.clear();
+        this.updateCountDisplay(0);
+        this.updateToggleButton(false, false);
+    }
+}
+
 class StopwatchManager {
     constructor() {
         this.stopwatches = {};
+        this.lapManagers = {};
         this.currentPrecision = 'milliseconds';
         this.stopwatchCount = 2;
         this.canvas = null;
         this.ctx = null;
         this.devicePixelRatio = window.devicePixelRatio || 1;
         this.lapDisplayThreshold = 5;
+        this.chartMinLabelSpacing = 40;
     }
 
     init() {
@@ -195,8 +339,8 @@ class StopwatchManager {
         if (!wrapper) return;
         
         const containerWidth = wrapper.clientWidth || 600;
-        const displayWidth = Math.min(containerWidth - 40, 800);
-        const displayHeight = displayWidth * 0.5;
+        const displayWidth = Math.min(containerWidth - 40, 900);
+        const displayHeight = displayWidth * 0.45;
         
         this.canvas.style.width = displayWidth + 'px';
         this.canvas.style.height = displayHeight + 'px';
@@ -243,7 +387,7 @@ class StopwatchManager {
             if (fullscreenButton) {
                 fullscreenButton.innerHTML = document.fullscreenElement ? 
                     `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-fullscreen-exit" viewBox="0 0 16 16">
-                        <path d="M5.5 0a.5.5 0 0 1 .5.5v4A1.5 1.5 0 0 1 4.5 6h-4a.5.5 0 0 1 0-1h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 1 .5-.5zm5 0a.5.5 0 0 1 .5.5v4a.5.5 0 0 0 .5.5h4a.5.5 0 0 1 0 1h-4A1.5 1.5 0 0 1 10 4.5v-4a.5.5 0 0 1 .5-.5zM0 10.5a.5.5 0 0 1 .5-.5h4A1.5 1.5 0 0 1 6 11.5v4a.5.5 0 0 1-1 0v-4a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 1-.5-.5zm10 1a1.5 1.5 0 0 1 1.5-1.5h4a.5.5 0 0 1 0 1h-4a.5.5 0 0 0-.5.5v4a.5.5 0 0 1-1 0v-4z"/>
+                        <path d="M5.5 0a.5.5 0 0 1 .5.5v4A1.5 1.5 0 0 1 4.5 6h-4a.5.5 0 0 1 0-1h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 1 .5-.5zm5 0a.5.5 0 0 1 .5-.5h4A1.5 1.5 0 0 1 16 1.5v4a.5.5 0 0 1-1 0v-4a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 1-.5-.5zM0 10.5a.5.5 0 0 1 .5-.5h4A1.5 1.5 0 0 1 6 11.5v4a.5.5 0 0 1-1 0v-4a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 1-.5-.5zm10 1a1.5 1.5 0 0 1 1.5-1.5h4a.5.5 0 0 1 0 1h-4a.5.5 0 0 0-.5.5v4a.5.5 0 0 1-1 0v-4z"/>
                     </svg>
                     Exit Fullscreen` : 
                     `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-fullscreen" viewBox="0 0 16 16">
@@ -263,7 +407,10 @@ class StopwatchManager {
         for (let i = 1; i <= this.stopwatchCount; i++) {
             const stopwatchId = `stopwatch-${i}`;
             const stopwatch = new Stopwatch(stopwatchId, this.currentPrecision);
+            const lapManager = new LapDisplayManager(stopwatchId, this.lapDisplayThreshold);
+            
             this.stopwatches[stopwatchId] = stopwatch;
+            this.lapManagers[stopwatchId] = lapManager;
 
             const stopwatchHTML = this.createStopwatchHTML(stopwatchId, i);
             container.innerHTML += stopwatchHTML;
@@ -364,73 +511,29 @@ class StopwatchManager {
 
     handleLap(id) {
         const stopwatch = this.stopwatches[id];
-        if (!stopwatch) return;
+        const lapManager = this.lapManagers[id];
+        if (!stopwatch || !lapManager) return;
 
         const lap = stopwatch.lap();
         if (lap) {
-            const lapDiv = document.getElementById(`laps-div-${id}`);
-            const lapList = document.getElementById(`laps-${id}`);
-            const hiddenLapsList = document.getElementById(`hidden-laps-list-${id}`);
-            const lapsCount = document.getElementById(`laps-count-${id}`);
-            const toggleBtn = document.getElementById(`toggle-laps-${id}`);
-            
-            if (lapDiv && lapList) {
-                lapDiv.style.visibility = 'visible';
-                
-                if (lapsCount) {
-                    lapsCount.textContent = `Laps: ${lap.index}`;
-                }
-                
-                const lapItem = document.createElement("li");
-                lapItem.textContent = `Lap ${lap.index}: ${lap.display}`;
-                lapItem.classList.add('lap-item');
-                
-                const currentDisplayedCount = lapList.children.length;
-                
-                if (currentDisplayedCount >= this.lapDisplayThreshold && hiddenLapsList) {
-                    const oldestDisplayedItem = lapList.lastElementChild;
-                    if (oldestDisplayedItem) {
-                        hiddenLapsList.insertBefore(oldestDisplayedItem.cloneNode(true), hiddenLapsList.firstChild);
-                        lapList.removeChild(oldestDisplayedItem);
-                    }
-                }
-                
-                lapList.insertBefore(lapItem, lapList.firstChild);
-                
-                if (toggleBtn && lap.index > this.lapDisplayThreshold) {
-                    toggleBtn.style.display = 'inline-flex';
-                }
-            }
-
+            lapManager.addLap(lap, stopwatch.getLapTimes());
             this.updateChartIfActive(id);
             this.showChartContainer();
         }
     }
 
     toggleLapsDisplay(id) {
-        const hiddenContainer = document.getElementById(`hidden-laps-${id}`);
-        const toggleBtn = document.getElementById(`toggle-laps-${id}`);
-        const toggleText = toggleBtn?.querySelector('.toggle-text');
-        const toggleIcon = toggleBtn?.querySelector('.toggle-icon');
-        
-        if (!hiddenContainer || !toggleBtn) return;
-        
-        const isExpanded = hiddenContainer.style.display !== 'none';
-        
-        if (isExpanded) {
-            hiddenContainer.style.display = 'none';
-            if (toggleText) toggleText.textContent = 'Show All';
-            if (toggleIcon) toggleIcon.textContent = '▼';
-        } else {
-            hiddenContainer.style.display = 'block';
-            if (toggleText) toggleText.textContent = 'Show Less';
-            if (toggleIcon) toggleIcon.textContent = '▲';
-        }
+        const stopwatch = this.stopwatches[id];
+        const lapManager = this.lapManagers[id];
+        if (!stopwatch || !lapManager) return;
+
+        lapManager.toggleDisplay(stopwatch.getLapTimes());
     }
 
     handleReset(id) {
         const stopwatch = this.stopwatches[id];
-        if (!stopwatch) return;
+        const lapManager = this.lapManagers[id];
+        if (!stopwatch || !lapManager) return;
 
         stopwatch.reset();
         
@@ -443,35 +546,8 @@ class StopwatchManager {
         if (lapDiv) {
             lapDiv.style.visibility = 'hidden';
         }
-        
-        const lapList = document.getElementById(`laps-${id}`);
-        if (lapList) {
-            lapList.innerHTML = '';
-        }
 
-        const hiddenLapsList = document.getElementById(`hidden-laps-list-${id}`);
-        if (hiddenLapsList) {
-            hiddenLapsList.innerHTML = '';
-        }
-
-        const hiddenContainer = document.getElementById(`hidden-laps-${id}`);
-        if (hiddenContainer) {
-            hiddenContainer.style.display = 'none';
-        }
-
-        const lapsCount = document.getElementById(`laps-count-${id}`);
-        if (lapsCount) {
-            lapsCount.textContent = 'Laps: 0';
-        }
-
-        const toggleBtn = document.getElementById(`toggle-laps-${id}`);
-        if (toggleBtn) {
-            toggleBtn.style.display = 'none';
-            const toggleText = toggleBtn.querySelector('.toggle-text');
-            const toggleIcon = toggleBtn.querySelector('.toggle-icon');
-            if (toggleText) toggleText.textContent = 'Show All';
-            if (toggleIcon) toggleIcon.textContent = '▼';
-        }
+        lapManager.reset();
 
         this.updateButtonStates(id, false);
         this.updateChartIfActive(id);
@@ -530,6 +606,7 @@ class StopwatchManager {
         });
         
         this.stopwatches = {};
+        this.lapManagers = {};
         this.createStopwatches();
         this.updateChartSelector();
     }
@@ -575,6 +652,16 @@ class StopwatchManager {
         }
     }
 
+    calculateLabelStep(lapCount, chartWidth) {
+        if (lapCount <= 1) return 1;
+        
+        const estimatedLabelWidth = 30;
+        const maxLabels = Math.floor(chartWidth / this.chartMinLabelSpacing);
+        const step = Math.ceil(lapCount / maxLabels);
+        
+        return Math.max(1, step);
+    }
+
     updateChart(stopwatchId) {
         if (!this.ctx || !this.canvas) return;
 
@@ -600,7 +687,7 @@ class StopwatchManager {
             return;
         }
 
-        const padding = { top: 30, right: 20, bottom: 40, left: 60 };
+        const padding = { top: 35, right: 25, bottom: 55, left: 65 };
         const chartWidth = displayWidth - padding.left - padding.right;
         const chartHeight = displayHeight - padding.top - padding.bottom;
         
@@ -644,6 +731,8 @@ class StopwatchManager {
             this.ctx.lineJoin = 'round';
             this.ctx.stroke();
 
+            const labelStep = this.calculateLabelStep(laps.length, chartWidth);
+            
             laps.forEach((lap, i) => {
                 const x = padding.left + (chartWidth * i / Math.max(laps.length - 1, 1));
                 const y = padding.top + chartHeight - ((lap.time - minTime) / timeRange) * chartHeight;
@@ -658,11 +747,32 @@ class StopwatchManager {
                 this.ctx.fillStyle = '#fff';
                 this.ctx.fill();
                 
-                this.ctx.fillStyle = '#495057';
-                this.ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
-                this.ctx.textAlign = 'center';
-                this.ctx.textBaseline = 'top';
-                this.ctx.fillText(`L${lap.index}`, x, displayHeight - padding.bottom + 8);
+                if (i % labelStep === 0 || i === laps.length - 1) {
+                    this.ctx.save();
+                    
+                    const useRotation = laps.length > 10;
+                    
+                    if (useRotation) {
+                        this.ctx.translate(x, displayHeight - padding.bottom + 5);
+                        this.ctx.rotate(-Math.PI / 4);
+                        this.ctx.textAlign = 'right';
+                        this.ctx.textBaseline = 'middle';
+                    } else {
+                        this.ctx.textAlign = 'center';
+                        this.ctx.textBaseline = 'top';
+                    }
+                    
+                    this.ctx.fillStyle = '#495057';
+                    this.ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+                    
+                    if (useRotation) {
+                        this.ctx.fillText(`L${lap.index}`, 0, 0);
+                    } else {
+                        this.ctx.fillText(`L${lap.index}`, x, displayHeight - padding.bottom + 8);
+                    }
+                    
+                    this.ctx.restore();
+                }
             });
         }
         
